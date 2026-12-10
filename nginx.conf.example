@@ -1,0 +1,38 @@
+# Example Nginx Load Balancer & DDoS Rate-Limit Config for HireTrust
+# Place in /etc/nginx/sites-available/hiretrust and customize server_name + TLS certs.
+
+limit_req_zone $binary_remote_addr zone=ht_api:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=ht_auth:10m rate=15r/m;
+limit_conn_zone $binary_remote_addr zone=ht_conn:10m;
+
+upstream hiretrust_pool {
+    least_conn;
+    server 127.0.0.1:8001 max_fails=3 fail_timeout=15s;
+    server 127.0.0.1:8002 max_fails=3 fail_timeout=15s;
+}
+
+server {
+    listen 80;
+    server_name hiretrust.example.com;
+
+    client_max_body_size 4m;
+    client_body_timeout 10s;
+    client_header_timeout 10s;
+    limit_conn ht_conn 30;
+
+    location ~ ^/api/(login|register|forgot-password|reset-password)$ {
+        limit_req zone=ht_auth burst=5 nodelay;
+        proxy_pass http://hiretrust_pool;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        limit_req zone=ht_api burst=25 nodelay;
+        proxy_pass http://hiretrust_pool;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

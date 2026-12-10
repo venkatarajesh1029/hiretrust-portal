@@ -1,0 +1,3 @@
+# HireTrust uses Python 3 standard library modules by default (local JSON & Turso HTTP mode need zero packages).
+# Optional PostgreSQL driver (for Neon / Supabase / Render Postgres via DATABASE_URL):
+psycopg[binary]>=3.1.0
